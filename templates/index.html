@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vibe Coding Price Compare</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0D1117;
+      --surface:   #161B22;
+      --border:    #21262D;
+      --text:      #E6EDF3;
+      --muted:     #8B949E;
+      --accent:    #F59E0B;
+      --accent-h:  #D97706;
+      --green:     #3FB950;
+      --red:       #F85149;
+      --blue:      #58A6FF;
+      --radius:    8px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+      font-size: 15px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── layout ── */
+    .container { max-width: 900px; margin: 0 auto; padding: 0 20px; }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 28px 0 20px;
+      margin-bottom: 36px;
+    }
+    header h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+    header p { color: var(--muted); margin-top: 4px; font-size: 13px; }
+
+    /* ── sections ── */
+    section { margin-bottom: 36px; }
+    section h2 {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* ── ask panel ── */
+    .ask-row {
+      display: flex;
+      gap: 10px;
+    }
+    .ask-row input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 15px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .ask-row input:focus { border-color: var(--accent); }
+    .ask-row input::placeholder { color: var(--muted); }
+
+    button {
+      background: var(--accent);
+      color: #0a0a0f;
+      border: none;
+      border-radius: var(--radius);
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--accent-h); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── answer panel ── */
+    #answer-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-top: 14px;
+      min-height: 56px;
+      display: none;
+    }
+    #answer-panel.visible { display: block; }
+    #answer-text { color: var(--text); white-space: pre-wrap; line-height: 1.7; }
+    #answer-sources {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .source-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: #1C2A1A;
+      color: var(--green);
+      border: 1px solid #2A3F28;
+    }
+    #answer-loading {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* ── refresh row ── */
+    .refresh-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    #refresh-btn { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    #refresh-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--surface); }
+    #last-updated { color: var(--muted); font-size: 13px; }
+    #scrape-status-text { color: var(--accent); font-size: 13px; display: none; }
+
+    /* ── tool cards ── */
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+    }
+    .tool-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tool-name { font-size: 13px; font-weight: 600; }
+    .tool-status {
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot-idle    { background: var(--muted); }
+    .dot-scraping{ background: var(--accent); animation: pulse 1s infinite; }
+    .dot-done    { background: var(--green); }
+    .dot-error   { background: var(--red); }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.3; }
+    }
+
+    .tool-time { font-size: 11px; color: var(--muted); }
+
+    /* ── footer ── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0 28px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    footer a { color: var(--blue); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ── char counter ── */
+    .char-count {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+      text-align: right;
+      display: none;
+    }
+    .char-count.over-limit { color: var(--red); }
+
+    /* ── mobile ── */
+    @media (max-width: 600px) {
+      header h1 { font-size: 1.35rem; }
+      .ask-row { flex-direction: column; }
+      .ask-row button { width: 100%; }
+      .tool-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Vibe Coding Price Compare</h1>
+    <p>Local AI. No API keys. Open source.</p>
+  </header>
+
+  <!-- Ask -->
+  <section>
+    <h2>Ask a question</h2>
+    <div class="ask-row">
+      <input type="text" id="question-input"
+        placeholder="Which tool has a free plan? What is Cursor's cheapest paid plan?"
+        autocomplete="off">
+      <button id="ask-btn">Ask</button>
+    </div>
+    <div class="char-count" id="char-count">0 / 500</div>
+    <div id="answer-panel">
+      <div id="answer-loading">Thinking… (local LLM — may take 30–60s)</div>
+      <div id="answer-text" style="display:none"></div>
+      <div id="answer-sources"></div>
+    </div>
+  </section>
+
+  <!-- Refresh -->
+  <section>
+    <h2>Data</h2>
+    <div class="refresh-row">
+      <button id="refresh-btn">↻ Refresh pricing data</button>
+      <span id="last-updated">Not yet scraped</span>
+      <span id="scrape-status-text"></span>
+    </div>
+  </section>
+
+  <!-- Tool status cards -->
+  <section>
+    <h2>Tool status</h2>
+    <div class="tool-grid" id="tool-grid">
+      <!-- injected by JS -->
+    </div>
+  </section>
+
+  <footer class="container">
+    Built on the <a href="https://repoverifier.dev/solutions/web-intelligence-agent-stack" target="_blank" rel="noopener">Web Intelligence Agent Stack</a>
+    — verified at <a href="https://repoverifier.dev" target="_blank" rel="noopener">repoverifier.dev</a>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  const askBtn = document.getElementById('ask-btn');
+  const questionInput = document.getElementById('question-input');
+  const answerPanel = document.getElementById('answer-panel');
+  const answerLoading = document.getElementById('answer-loading');
+  const answerText = document.getElementById('answer-text');
+  const answerSources = document.getElementById('answer-sources');
+  const refreshBtn = document.getElementById('refresh-btn');
+  const lastUpdated = document.getElementById('last-updated');
+  const scrapeStatusText = document.getElementById('scrape-status-text');
+  const toolGrid = document.getElementById('tool-grid');
+
+  let pollTimer = null;
+
+  // ── status polling ────────────────────────────────────────────────────────
+  function renderTools(tools) {
+    toolGrid.innerHTML = tools.map(t => {
+      const dotClass = 'dot-' + (t.status || 'idle');
+      const label = {idle: 'Ready', scraping: 'Scraping…', done: 'Done', error: 'Error'}[t.status] || t.status;
+      const time = t.scraped_at
+        ? new Date(t.scraped_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})
+        : '';
+      return `<div class="tool-card">
+        <div class="tool-name">${t.name}</div>
+        <div class="tool-status"><span class="dot ${dotClass}"></span>${label}</div>
+        ${time ? '<div class="tool-time">Updated ' + time + '</div>' : ''}
+      </div>`;
+    }).join('');
+  }
+
+  function fetchStatus() {
+    fetch('/status')
+      .then(r => r.json())
+      .then(data => {
+        renderTools(data.tools || []);
+        if (data.last_scraped) {
+          const d = new Date(data.last_scraped);
+          lastUpdated.textContent = 'Last updated ' + d.toLocaleString();
+        }
+        if (data.status === 'running') {
+          const running = (data.tools || []).filter(t => t.status === 'scraping').map(t => t.name);
+          scrapeStatusText.style.display = 'inline';
+          scrapeStatusText.textContent = running.length
+            ? 'Scraping ' + running[0] + '…'
+            : 'Scraping…';
+          if (!pollTimer) pollTimer = setInterval(fetchStatus, 2500);
+        } else {
+          scrapeStatusText.style.display = 'none';
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = '↻ Refresh pricing data';
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        }
+      })
+      .catch(() => {});
+  }
+
+  fetchStatus();
+
+  // ── refresh ───────────────────────────────────────────────────────────────
+  refreshBtn.addEventListener('click', function () {
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = 'Scraping…';
+    scrapeStatusText.style.display = 'inline';
+    scrapeStatusText.textContent = 'Starting…';
+
+    fetch('/refresh', {method: 'POST'})
+      .then(r => r.json())
+      .then(() => {
+        if (!pollTimer) pollTimer = setInterval(fetchStatus, 2500);
+      })
+      .catch(() => {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = '↻ Refresh pricing data';
+      });
+  });
+
+  // ── char counter ─────────────────────────────────────────────────────────
+  const charCount = document.getElementById('char-count');
+  const MAX_Q = 500;
+
+  questionInput.addEventListener('input', function () {
+    const len = questionInput.value.length;
+    charCount.style.display = len > 0 ? 'block' : 'none';
+    charCount.textContent = len + ' / ' + MAX_Q;
+    if (len > MAX_Q) {
+      charCount.classList.add('over-limit');
+      askBtn.disabled = true;
+    } else {
+      charCount.classList.remove('over-limit');
+      askBtn.disabled = false;
+    }
+  });
+
+  // ── ask ───────────────────────────────────────────────────────────────────
+  function doAsk() {
+    const q = questionInput.value.trim();
+    if (!q || q.length > MAX_Q) return;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 120000);
+
+    askBtn.disabled = true;
+    answerPanel.classList.add('visible');
+    answerLoading.style.display = 'block';
+    answerText.style.display = 'none';
+    answerSources.innerHTML = '';
+
+    fetch('/ask', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question: q}),
+      signal: controller.signal,
+    })
+      .then(r => r.json())
+      .then(data => {
+        answerLoading.style.display = 'none';
+        answerText.style.display = 'block';
+        answerText.textContent = data.answer || data.error || 'No answer.';
+        if (data.sources && data.sources.length) {
+          answerSources.innerHTML = data.sources
+            .map(s => '<span class="source-badge">' + s + '</span>')
+            .join('');
+        }
+      })
+      .catch(function (err) {
+        answerLoading.style.display = 'none';
+        answerText.style.display = 'block';
+        answerText.textContent = err.name === 'AbortError'
+          ? 'Still thinking... ollama can be slow on first query. Try again.'
+          : 'Request failed. Is the server running?';
+      })
+      .finally(function () {
+        clearTimeout(timeoutId);
+        askBtn.disabled = false;
+      });
+  }
+
+  askBtn.addEventListener('click', doAsk);
+  questionInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') doAsk();
+  });
+})();
+</script>
+</body>
+</html>

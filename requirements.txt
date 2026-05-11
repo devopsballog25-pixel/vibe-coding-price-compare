@@ -1,0 +1,10 @@
+flask==3.1.0
+scrapegraphai==2.1.1
+llama-index==0.14.21
+llama-index-vector-stores-chroma==0.5.5
+llama-index-llms-litellm==0.7.1
+llama-index-embeddings-huggingface==0.7.0
+chromadb==1.5.9
+litellm==1.83.14
+sentence-transformers==5.4.1
+playwright>=1.40.0
